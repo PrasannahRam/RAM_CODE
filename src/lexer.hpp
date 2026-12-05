@@ -1,0 +1,100 @@
+#pragma once
+#include <optional>
+#include <string>
+#include <vector>
+
+enum class TokenType {
+    exit,
+    ident,
+    int_lit,
+    open_paren,
+    close_paren,
+    space,
+    tab
+};
+
+struct Token {
+    TokenType type;
+    int line;
+    std::optional<std::string> value {};
+};
+
+class Lexer {
+public:
+    explicit Lexer(std::string src)
+        : m_src(std::move(src)){
+
+        }
+
+    std::vector<Token> tokenize(){
+        std::vector<Token> tokens;
+        std::string buf;
+        int line_count = 1;
+        while (peek().has_value()) {
+            if (std::isalpha(peek().value())) {
+                buf.push_back(consume());
+                while (peek().has_value() && std::isalnum(peek().value())) {        // consume until a non alphabric or a non number comes
+                    buf.push_back(consume());
+                }
+                if (buf == "pushpak") {
+                    tokens.push_back({ TokenType::exit, line_count });
+                    buf.clear();
+                }
+                else {
+                    tokens.push_back({ TokenType::ident, line_count, buf });
+                    buf.clear();
+                }
+            }
+            else if (std::isdigit(peek().value())) {
+                buf.push_back(consume());
+                while (peek().has_value() && std::isdigit(peek().value())) {
+                    buf.push_back(consume());
+                }
+                tokens.push_back({ TokenType::int_lit, line_count, buf });
+                buf.clear();
+            }
+            else if (peek().value() == '(') {
+                consume();
+                tokens.push_back({ TokenType::open_paren, line_count });
+            }
+            else if (peek().value() == ')') {
+                consume();
+                tokens.push_back({ TokenType::close_paren, line_count });
+            }
+            else if (peek().value() == '\n') {
+                consume();
+                line_count++;
+            }
+            else if(peek().value() == ' '){
+                consume();
+                tokens.push_back({ TokenType::space, line_count, " " });
+            }
+            else if(peek().value() == '\t'){
+                consume();
+                tokens.push_back({ TokenType::tab, line_count, "\t" });
+            }
+            else {
+                std::cerr << "Unexpected character: " << peek().value() << " at line: " << line_count << std::endl;
+                exit(EXIT_FAILURE);
+            }
+        }
+        return tokens;
+
+    }
+
+private:
+    [[nodiscard]] std::optional<char> peek(const size_t offset = 0) const
+    {
+        if (m_index + offset >= m_src.length()) {
+            return {};
+        }
+        return m_src.at(m_index + offset);
+    }
+
+    char consume()
+    {
+        return m_src.at(m_index++);
+    }
+    const std::string m_src;
+    size_t m_index = 0;
+};
