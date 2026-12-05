@@ -6,6 +6,8 @@
 #include <string>
 #include <vector>
 #include "lexer.hpp"
+#include "parser.hpp"
+#include "genasm.hpp"
 
 
 // std::string tokensToAsm(const std::vector<Token>& tokens) {
@@ -60,25 +62,20 @@ int main(int argc, char* argv[]) {
 
     std::vector<Token> tokens = lexer.tokenize();
 
-    for (const auto& token : tokens) {
-        std::cout << "Type: " << tokenTypeToString(token.type);
-        if (token.value.has_value()) {
-            std::cout << " | Value: " << token.value.value();
-        }
-        std::cout << '\n';
+    Parser parser(std::move(tokens));
+    std::optional<NodeProg> tree = parser.parse_prog();
+
+    GenAsm gen(tree.value());
+    
+    std::ofstream outFile("output.asm");
+    if (!outFile.is_open()) {
+        std::cerr << "Error: Could not open output.asm for writing." << std::endl;
+        return EXIT_FAILURE;
     }
+    outFile << gen.gen_prog() ;
+    outFile.close();
+    
+    system("nasm -f elf64 output.asm && ld output.o -o output");
 
-    // std::string asem = tokensToAsm(tokens);
-
-    //TODO: Write the assembly code to a file
-    // std::ofstream outFile("output.asm");
-    // if (!outFile.is_open()) {
-    //     std::cerr << "Error: Could not open output.asm for writing." << std::endl;
-    //     return EXIT_FAILURE;
-    // }
-    // outFile << asem;
-    // outFile.close();
-    //TODO: run the assembler and linker to produce an executable
-    // system("nasm -f elf64 output.asm && ld output.o -o output");
     return 0;
 }
