@@ -127,13 +127,13 @@ private:
 
     void push(const std::string& reg)
     {
-        m_output << "    push " << reg <<","<< "\n";
+        m_output << "    push " << reg << "\n";
         m_stack_size++;
     }
 
     void pop(const std::string& reg)
     {
-        m_output << "    pop " << reg <<","<< "\n";
+        m_output << "    pop " << reg << "\n";
         m_stack_size--;
     }
 
