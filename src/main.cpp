@@ -37,6 +37,8 @@ std::string tokenTypeToString(TokenType type) {
         case TokenType::ident:       return "ident";
         case TokenType::space:       return "space";
         case TokenType::tab:         return "tab";
+        case TokenType::eq:          return "eq";
+        case TokenType::let:         return "let";
         default:                     return "unknown";
     }
     return "Unknown"; 
@@ -61,6 +63,14 @@ int main(int argc, char* argv[]) {
     Lexer lexer(std::move(source_file));
 
     std::vector<Token> tokens = lexer.tokenize();
+
+    for (const auto& token : tokens) {
+        std::cout << "Token: " << tokenTypeToString(token.type) << ", Line: " << token.line;
+        if (token.value.has_value()) {
+            std::cout << ", Value: " << token.value.value();
+        }
+        std::cout << std::endl;
+    }
 
     Parser parser(std::move(tokens));
     std::optional<NodeProg> tree = parser.parse_prog();

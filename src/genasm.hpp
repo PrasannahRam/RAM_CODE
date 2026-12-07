@@ -5,8 +5,38 @@ class GenAsm {
 public:
     explicit GenAsm(NodeProg prog)
         : m_prog(std::move(prog)) {}
+    
+    
+        void gen_term(const NodeTerm* term)
+            {
+                struct TermVisitor {
+                    GenAsm& gen;
 
-     void gen_stmt(const NodeStmt* stmt)
+                    void operator()(const NodeTermIntLit* term_int_lit) const
+                    {
+                        gen.m_output << "    mov rax, " << term_int_lit->int_lit.value.value() << "\n";
+                        gen.m_output << "    push rax\n";
+                    }
+                };
+                TermVisitor visitor({ .gen = *this });
+                std::visit(visitor, term->var);
+            
+        };
+        void gen_expr(const NodeExpr* expr)
+            {
+                struct ExprVisitor {
+                    GenAsm& gen;
+
+                    void operator()(const NodeTerm* term) const
+                    {
+                        gen.gen_term(term);
+                    }
+                };
+                ExprVisitor visitor { .gen = *this };
+                std::visit(visitor, expr->var);
+            }
+
+    void gen_stmt(const NodeStmt* stmt)
     {
         struct StmtVisitor {
             GenAsm& gen;
@@ -14,12 +44,22 @@ public:
             void operator()(const NodeStmtExit* stmt_exit) const
             {
             //     gen.m_output << "    ;; exit\n";
-            //     gen.gen_expr(stmt_exit->expr);
+                gen.gen_expr(&stmt_exit->expr);
                 gen.m_output << "    mov rax, 60\n";
                 // gen.pop("rdi");
-                gen.m_output << "    mov rdi, "<< stmt_exit->expr.int_lit.value.value() << "\n";
+                gen.m_output << "    pop rdi \n";
                 gen.m_output << "    syscall\n";
                 gen.m_output << "    ;; /exit\n";
+            }
+            void operator()(const NodeStmtLet* stmt_let) const
+            {
+            // //     gen.m_output << "    ;; exit\n";
+            //     gen.gen_expr(&stmt_exit->expr);
+            //     gen.m_output << "    mov rax, 60\n";
+            //     // gen.pop("rdi");
+            //     gen.m_output << "    pop rdi \n";
+            //     gen.m_output << "    syscall\n";
+            //     gen.m_output << "    ;; /exit\n";
             }
         };
         StmtVisitor visitor({ .gen = *this });

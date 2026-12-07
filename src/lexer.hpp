@@ -11,7 +11,9 @@ enum class TokenType {
     open_paren,
     close_paren,
     space,
-    tab
+    tab,
+    eq,
+    let
 };
 
 struct Token {
@@ -39,6 +41,9 @@ public:
                 }
                 if (buf == "pushpak") {
                     tokens.push_back({ TokenType::exit, line_count });
+                    buf.clear();
+                }else if (buf == "patra") {
+                    tokens.push_back({ TokenType::let, line_count });
                     buf.clear();
                 }
                 else {
@@ -68,11 +73,15 @@ public:
             }
             else if(peek().value() == ' '){
                 consume();
-                tokens.push_back({ TokenType::space, line_count, " " });
+                // tokens.push_back({ TokenType::space, line_count, " " });
             }
             else if(peek().value() == '\t'){
                 consume();
                 tokens.push_back({ TokenType::tab, line_count, "\t" });
+            }
+            else if(peek().value() == '='){
+                consume();
+                tokens.push_back({ TokenType::eq, line_count, "=" });
             }
             else {
                 std::cerr << "Unexpected character: " << peek().value() << " at line: " << line_count << std::endl;
