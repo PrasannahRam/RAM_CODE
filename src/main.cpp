@@ -39,6 +39,8 @@ std::string tokenTypeToString(TokenType type) {
         case TokenType::tab:         return "tab";
         case TokenType::eq:          return "eq";
         case TokenType::let:         return "let";
+        case TokenType::eof:         return "eof";
+        case TokenType::eol:         return "eol";
         default:                     return "unknown";
     }
     return "Unknown"; 
@@ -46,6 +48,12 @@ std::string tokenTypeToString(TokenType type) {
 
 
 int main(int argc, char* argv[]) {
+    std::string arg = argv[1];
+    std::ifstream input(argv[1]);
+if (!input.is_open()) {
+    std::cerr << "Error: Could not open file " << argv[1] << std::endl;
+    return EXIT_FAILURE;
+}
     if (argc != 2) {
         std::cerr << "Incorrect usage." << std::endl;
         std::cerr << "Usage: " << argv[0] << " <file>" << std::endl;
@@ -59,18 +67,17 @@ int main(int argc, char* argv[]) {
         contents_stream << input.rdbuf();
         source_file = contents_stream.str();
     }
-
     Lexer lexer(std::move(source_file));
 
     std::vector<Token> tokens = lexer.tokenize();
 
-    for (const auto& token : tokens) {
-        std::cout << "Token: " << tokenTypeToString(token.type) << ", Line: " << token.line;
-        if (token.value.has_value()) {
-            std::cout << ", Value: " << token.value.value();
-        }
-        std::cout << std::endl;
-    }
+    // for (const auto& token : tokens) {
+    //     std::cout << "Token: " << tokenTypeToString(token.type) << ", Line: " << token.line;
+    //     if (token.value.has_value()) {
+    //         std::cout << ", Value: " << token.value.value();
+    //     }
+    //     std::cout << std::endl;
+    // }
 
     Parser parser(std::move(tokens));
     std::optional<NodeProg> tree = parser.parse_prog();

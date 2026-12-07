@@ -13,7 +13,9 @@ enum class TokenType {
     space,
     tab,
     eq,
-    let
+    let,
+    eof,
+    eol
 };
 
 struct Token {
@@ -69,6 +71,7 @@ public:
             }
             else if (peek().value() == '\n') {
                 consume();
+                tokens.push_back({ TokenType::eol, line_count });
                 line_count++;
             }
             else if(peek().value() == ' '){
@@ -88,6 +91,7 @@ public:
                 exit(EXIT_FAILURE);
             }
         }
+        tokens.push_back({ TokenType::eof, line_count });
         return tokens;
 
     }
@@ -95,6 +99,9 @@ public:
 private:
     [[nodiscard]] std::optional<char> peek(const size_t offset = 0) const
     {
+        // if (m_index  == m_src.length()) {
+        //     return {};
+        // }
         if (m_index + offset >= m_src.length()) {
             return {};
         }
