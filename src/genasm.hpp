@@ -45,18 +45,9 @@ public:
                 std::visit(visitor, term->var);
             
         };
-        void gen_expr(const NodeExpr* expr)
-            {
-                struct ExprVisitor {
-                    GenAsm& gen;
 
-                    void operator()(const NodeTerm* term) const
-                    {
-                        gen.gen_term(term);
-                    }
-                    void operator()(const NodeBinExpr* bin_expr) const
-                    {   
-                        struct BinExprVisitor {
+        void gen_bin_expr(const NodeBinExpr* bin_expr){
+            struct BinExprVisitor {
                             GenAsm& gen;
 
                             void operator()(const NodeBinExprAdd* add) const
@@ -99,15 +90,31 @@ public:
                                 // Push the quotient (result of division) onto the stack
                                 gen.push("rax");
                             }
-                        };
-                        BinExprVisitor visitor { .gen = gen };
+                            };
+                        BinExprVisitor visitor { .gen = *this };
                         std::visit(visitor, bin_expr->var);
+                    }
+
+        void gen_expr(const NodeExpr* expr)
+            {
+                struct ExprVisitor {
+                    GenAsm& gen;
+
+                    void operator()(const NodeTerm* term) const
+                    {
+                        gen.gen_term(term);
+                    }
+                    void operator()(const NodeBinExpr* bin_expr) const
+                    {   
+                        gen.gen_bin_expr(bin_expr);
                     }
                 };
                 ExprVisitor visitor { .gen = *this };
                 std::visit(visitor, expr->var);
             }
-
+        void write_mem_loc(int* location, int value) {
+                
+            }
     void gen_stmt(const NodeStmt* stmt)
     {
         struct StmtVisitor {
@@ -125,14 +132,29 @@ public:
             void operator()(const NodeStmtLet* stmt_let) const
             {   
                 gen.m_output << "    ;; let\n";
+                gen.gen_expr(&stmt_let->expr);
                 if (std::ranges::find_if(
                         std::as_const(gen.m_vars),
                         [&](const Var& var) { return var.name == stmt_let->ident.value.value(); })
                     != gen.m_vars.cend()) {
-                    std::cerr << "Identifier already used: " << stmt_let->ident.value.value() << std::endl;
-                    exit(EXIT_FAILURE);
+
+                    
+                    const auto identifier = std::ranges::find_if(std::as_const(gen.m_vars), [&](const Var& var) {
+                        return var.name == stmt_let->ident.value.value();
+                        });
+
+                        size_t offset = gen.m_stack_size - identifier->stack_loc;
+                        gen.m_output<<"    mov r8,"<<offset*8<<"\n";
+                        gen.m_output<<"    add r8,rsp\n";
+                        gen.pop("rax");
+                        gen.m_output<<"    mov [r8], rax\n";
+
+
+                    // std::cerr << "Identifier already used: " << stmt_let->ident.value.value() << std::endl;
+                    // exit(EXIT_FAILURE);
+
+                    
                 };
-                gen.gen_expr(&stmt_let->expr);
                 gen.m_vars.push_back({ .name = stmt_let->ident.value.value(), .stack_loc = gen.m_stack_size });
 
                 
