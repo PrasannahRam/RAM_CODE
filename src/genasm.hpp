@@ -34,9 +34,11 @@ public:
                         gen.m_output<<"    mov r8,"<<offset*8<<"\n";
                         gen.m_output<<"    add r8,rsp\n";
                         gen.push("[r8]");
-
-
-                }
+                    }
+                    void operator()(const NodeTermParen* term_paren) const
+                    {
+                        gen.gen_expr(term_paren->expr);
+                    }
                     
                 };
                 TermVisitor visitor({ .gen = *this });
@@ -51,6 +53,55 @@ public:
                     void operator()(const NodeTerm* term) const
                     {
                         gen.gen_term(term);
+                    }
+                    void operator()(const NodeBinExpr* bin_expr) const
+                    {   
+                        struct BinExprVisitor {
+                            GenAsm& gen;
+
+                            void operator()(const NodeBinExprAdd* add) const
+                            {
+                                gen.gen_expr(add->lhs);
+                                gen.gen_expr(add->rhs);
+                                gen.pop("rbx");
+                                gen.pop("rax");
+                                gen.m_output << "    add rax, rbx\n";
+                                gen.push("rax");
+                            }
+                            void operator()(const NodeBinExprMulti* multi) const
+                            {
+                                gen.gen_expr(multi->lhs);
+                                gen.gen_expr(multi->rhs);
+                                gen.pop("rbx");
+                                gen.pop("rax");
+                                gen.m_output << "    imul rax, rbx\n";
+                                gen.push("rax");
+                            }
+                            void operator()(const NodeBinExprSub* sub) const
+                            {
+                                gen.gen_expr(sub->lhs);
+                                gen.gen_expr(sub->rhs);
+                                gen.pop("rbx");
+                                gen.pop("rax");
+                                gen.m_output << "    sub rax, rbx\n";
+                                gen.push("rax");
+                            }
+                            void operator()(const NodeBinExprDiv* div) const
+                            {
+                                gen.gen_expr(div->lhs);
+                                gen.gen_expr(div->rhs);
+                                gen.pop("rbx");
+                                gen.pop("rax");
+                                // Clear the remainder register before division
+                                gen.m_output << "    xor rdx, rdx\n";
+                                // Perform signed division: rax = rax / rbx, remainder in rdx
+                                gen.m_output << "    idiv rbx\n";
+                                // Push the quotient (result of division) onto the stack
+                                gen.push("rax");
+                            }
+                        };
+                        BinExprVisitor visitor { .gen = gen };
+                        std::visit(visitor, bin_expr->var);
                     }
                 };
                 ExprVisitor visitor { .gen = *this };

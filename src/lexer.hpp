@@ -3,6 +3,7 @@
 #include <string>
 #include <vector>
 #include <iostream>
+#include "arena-allocator.hpp"
 
 enum class TokenType {
     exit,
@@ -15,7 +16,11 @@ enum class TokenType {
     eq,
     let,
     eof,
-    eol
+    eol,
+    plus,
+    mult,
+    minus,
+    div,
 };
 
 struct Token {
@@ -85,6 +90,21 @@ public:
             else if(peek().value() == '='){
                 consume();
                 tokens.push_back({ TokenType::eq, line_count, "=" });
+            }else if (peek().value() == '+') {
+                consume();
+                tokens.push_back({ TokenType::plus, line_count });
+            }
+            else if (peek().value() == '*') {
+                consume();
+                tokens.push_back({ TokenType::mult, line_count });
+            }
+            else if (peek().value() == '-') {
+                consume();
+                tokens.push_back({ TokenType::minus, line_count });
+            }
+            else if (peek().value() == '/') {
+                consume();
+                tokens.push_back({ TokenType::div, line_count });
             }
             else {
                 std::cerr << "Unexpected character: " << peek().value() << " at line: " << line_count << std::endl;

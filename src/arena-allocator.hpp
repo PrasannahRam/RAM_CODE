@@ -23,6 +23,14 @@ public:
         return static_cast<T*>(offset);
 
     }
+
+    template <typename T, typename... Args>
+    [[nodiscard]] T* emplace(Args&&... args)
+    {
+        const auto allocated_memory = allocate<T>();
+        return new (allocated_memory) T { std::forward<Args>(args)... };
+    }
+
     ~ArenaAllocator()
     {
         std::free(m_buffer);

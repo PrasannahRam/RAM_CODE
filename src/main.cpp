@@ -41,24 +41,40 @@ std::string tokenTypeToString(TokenType type) {
         case TokenType::let:         return "let";
         case TokenType::eof:         return "eof";
         case TokenType::eol:         return "eol";
+        case TokenType::plus:        return "plus";
+        case TokenType::mult:        return "mult";
+        case TokenType::minus:       return "minus";
+        case TokenType::div:         return "div";
+
         default:                     return "unknown";
     }
-    return "Unknown"; 
 }
 
 
 int main(int argc, char* argv[]) {
-    std::string arg = argv[1];
-    std::ifstream input(argv[1]);
-if (!input.is_open()) {
-    std::cerr << "Error: Could not open file " << argv[1] << std::endl;
-    return EXIT_FAILURE;
-}
+    // std::string arg = argv[1];
+//     std::ifstream input(argv[1]);
+// if (!input.is_open()) {
+//     std::cerr << "Error: Could not open file " << argv[1] << std::endl;
+//     return EXIT_FAILURE;
+// }
     if (argc != 2) {
         std::cerr << "Incorrect usage." << std::endl;
         std::cerr << "Usage: " << argv[0] << " <file>" << std::endl;
         return EXIT_FAILURE;
     }
+
+    // int* vals[10];// Array to hold values for identifiers
+
+    // ArenaAllocator m_allocator(1024 * 1024); // 1 MB arena allocator
+    
+    // for (int i = 0; i < sizeof(vals) / sizeof(vals[0]); ++i) {
+    //     vals[i] = m_allocator.allocate<int>();
+    //     *vals[i] = i; // Initialize to zero
+    // }
+    // for (int i = 0; i < 10; ++i) {
+    //     std::cout << "vals[" << i << "] = " << *vals[i] << std::endl;
+    // }
 
     std::string source_file;
     {
@@ -71,13 +87,13 @@ if (!input.is_open()) {
 
     std::vector<Token> tokens = lexer.tokenize();
 
-    // for (const auto& token : tokens) {
-    //     std::cout << "Token: " << tokenTypeToString(token.type) << ", Line: " << token.line;
-    //     if (token.value.has_value()) {
-    //         std::cout << ", Value: " << token.value.value();
-    //     }
-    //     std::cout << std::endl;
-    // }
+    for (const auto& token : tokens) {
+        std::cout << "Token: " << tokenTypeToString(token.type) << ", Line: " << token.line;
+        if (token.value.has_value()) {
+            std::cout << ", Value: " << token.value.value();
+        }
+        std::cout << std::endl;
+    }
 
     Parser parser(std::move(tokens));
     std::optional<NodeProg> tree = parser.parse_prog();
@@ -95,4 +111,4 @@ if (!input.is_open()) {
     system("nasm -f elf64 output.asm && ld output.o -o output");
 
     return 0;
-}
+};

@@ -15,12 +15,42 @@ struct NodeTermIdent {
     Token ident; // Holds the identifier token (e.g., "x")
 };
 
+struct NodeExpr;
+
+struct NodeBinExprAdd {
+    NodeExpr* lhs;
+    NodeExpr* rhs;
+};
+
+struct NodeBinExprMulti {
+    NodeExpr* lhs;
+    NodeExpr* rhs;
+};
+
+struct NodeBinExprSub {
+    NodeExpr* lhs;
+    NodeExpr* rhs;
+};
+
+struct NodeBinExprDiv {
+    NodeExpr* lhs;
+    NodeExpr* rhs;
+};
+
+struct NodeBinExpr {
+    std::variant<NodeBinExprAdd*, NodeBinExprMulti*, NodeBinExprSub*, NodeBinExprDiv*> var;
+};
+
+struct NodeTermParen {
+    NodeExpr* expr;
+};
+
 struct NodeTerm {
-    std::variant<NodeTermIntLit*,NodeTermIdent*> var;
+    std::variant<NodeTermIntLit*,NodeTermIdent*,NodeTermParen*> var;
 };
 
 struct NodeExpr {
-    std::variant<NodeTerm*> var;
+    std::variant<NodeTerm*, NodeBinExpr*> var;
 };
 
 struct NodeStmtExit {
@@ -48,6 +78,20 @@ struct NodeProg {
     std::vector<NodeStmt*> stmts; // Holds all statements in the file
 };
 
+inline std::optional<int> bin_prec(const TokenType type)
+{
+    switch (type) {
+    case TokenType::minus:
+    case TokenType::plus:
+        return 0;
+    case TokenType::div:
+    case TokenType::mult:
+        return 1;
+    default:
+        return {};
+    }
+}
+
 class Parser {
 public:
     explicit Parser(std::vector<Token> tokens)
@@ -55,20 +99,108 @@ public:
 
         }
 
-    std::optional<NodeExpr> parse_expr()
-    {   
-        if (peek().value().type == TokenType::int_lit) {
-            NodeTermIntLit* term_int_lit = new NodeTermIntLit{.int_lit = consume()};
-            NodeTerm* term = new NodeTerm{.var = term_int_lit};
-            return NodeExpr{.var = term};
+    std::optional<NodeTerm*> parse_term() // NOLINT(*-no-recursion)
+    {
+        if (auto int_lit = try_consume(TokenType::int_lit)) {
+            auto term_int_lit = m_allocator.emplace<NodeTermIntLit>(int_lit.value());
+            auto term = m_allocator.emplace<NodeTerm>(term_int_lit);
+            return term;
         }
-        if (peek().value().type == TokenType::ident) {
-            NodeTermIdent* term_ident = new NodeTermIdent{.ident = consume()};
-            NodeTerm* term = new NodeTerm{.var = term_ident};
-            return NodeExpr{.var = term};
+        if (auto ident = try_consume(TokenType::ident)) {
+            auto expr_ident = m_allocator.emplace<NodeTermIdent>(ident.value());
+            auto term = m_allocator.emplace<NodeTerm>(expr_ident);
+            return term;
+        }
+        if (const auto open_paren = try_consume(TokenType::open_paren)) {
+            auto expr = parse_expr();
+            if (!expr.has_value()) {
+                error_expected("expression");
+            }
+            try_consume_err(TokenType::close_paren);
+            auto term_paren = m_allocator.emplace<NodeTermParen>(expr.value());
+            auto term = m_allocator.emplace<NodeTerm>(term_paren);
+            return term;
         }
         return {};
-    };
+    }
+
+
+
+    std::optional<NodeExpr*> parse_expr(const int min_prec = 0)
+    {   std::optional<NodeTerm*> term_lhs = parse_term();
+        if (!term_lhs.has_value()) {
+            return {};
+        }
+        auto expr_lhs = m_allocator.emplace<NodeExpr>(term_lhs.value());
+
+        while (true) {
+            std::optional<Token> curr_tok = peek();
+            std::optional<int> prec;
+            if (curr_tok.has_value()) {
+                prec = bin_prec(curr_tok->type);
+                if (!prec.has_value() || prec < min_prec) {
+                    break;
+                }
+            }
+            else {
+                break;
+            }
+            const auto [type, line, value] = consume();
+            const int next_min_prec = prec.value() + 1;
+            auto expr_rhs = parse_expr(next_min_prec);
+            if (!expr_rhs.has_value()) {
+                error_expected("expression");
+            }
+            auto expr = m_allocator.emplace<NodeBinExpr>();
+            auto expr_lhs2 = m_allocator.emplace<NodeExpr>();
+            if (type == TokenType::plus) {
+                expr_lhs2->var = expr_lhs->var;
+                auto add = m_allocator.emplace<NodeBinExprAdd>(expr_lhs2, expr_rhs.value());
+                expr->var = add;
+            }
+            else if (type == TokenType::mult) {
+                expr_lhs2->var = expr_lhs->var;
+                auto multi = m_allocator.emplace<NodeBinExprMulti>(expr_lhs2, expr_rhs.value());
+                expr->var = multi;
+            }
+            else if (type == TokenType::minus) {
+                expr_lhs2->var = expr_lhs->var;
+                auto sub = m_allocator.emplace<NodeBinExprSub>(expr_lhs2, expr_rhs.value());
+                expr->var = sub;
+            }
+            else if (type == TokenType::div) {
+                expr_lhs2->var = expr_lhs->var;
+                auto div = m_allocator.emplace<NodeBinExprDiv>(expr_lhs2, expr_rhs.value());
+                expr->var = div;
+            }
+            else {
+                assert(false); // Unreachable;
+            }
+            expr_lhs->var = expr;
+        }
+        return expr_lhs;
+    }
+    //     if (peek().value().type == TokenType::int_lit) {
+    //         NodeTermIntLit* term_int_lit = m_allocator.allocate<NodeTermIntLit>();
+    //         term_int_lit->int_lit = consume();
+    //         // NodeTermIntLit* term_int_lit = new NodeTermIntLit{.int_lit = consume()};
+    //         NodeTerm* term = m_allocator.allocate<NodeTerm>();
+    //         term->var = term_int_lit;
+    //         NodeExpr* expr = m_allocator.allocate<NodeExpr>();
+    //         expr->var = term;
+    //         return expr;
+    //     }
+    //     if (peek().value().type == TokenType::ident) {
+    //         NodeTermIdent* term_ident = m_allocator.allocate<NodeTermIdent>();
+    //         term_ident->ident = consume();
+    //         NodeTerm* term = m_allocator.allocate<NodeTerm>();
+    //         term->var = term_ident;
+    //         NodeExpr* expr = m_allocator.allocate<NodeExpr>();
+    //         expr->var = term;
+    //         return expr;
+    //     }
+    //     return {};
+    // };
 
     void error_expected(const std::string& msg) const
     {
@@ -104,11 +236,15 @@ public:
                     // NodeStmtExit* stmnt = new NodeStmtExit{.expr = expr};
                 }else if (peek().has_value() && (peek().value().type == TokenType::int_lit || peek().value().type == TokenType::ident))
                 {
-                    NodeExpr expr = parse_expr().value();
+                    NodeExpr* expr = parse_expr().value();
                     if ((peek().has_value() && peek().value().type == TokenType::close_paren) && (peek(1).has_value() && isLineEnd(1) == true))
                     {
                         consume();
-                        return new NodeStmt{.var = new NodeStmtExit{.expr = expr}};
+                        NodeStmtExit* stmnt = m_allocator.allocate<NodeStmtExit>();
+                        stmnt->expr = *expr;
+                        NodeStmt* stmt = m_allocator.allocate<NodeStmt>();
+                        stmt->var = stmnt;
+                        return stmt;
                         //TODO: Check next tocken is end of file or newline
                     }else{
                         std::cerr<<"Invalid Expression in line"<<
@@ -138,9 +274,14 @@ public:
                 Token ident = consume();
                 if(peek().has_value() && peek().value().type == TokenType::eq){
                     consume();
-                    const auto expr = parse_expr();
-                    if((expr.has_value()) && (peek().has_value() && isLineEnd() == true)){
-                        return new NodeStmt{.var = new NodeStmtLet{.ident= ident, .expr= expr.value()}};
+                    std::optional<NodeExpr*> expr = parse_expr();
+                    if(expr.has_value() && (peek().has_value() && isLineEnd() == true)){
+                        NodeStmtLet* statlet = m_allocator.allocate<NodeStmtLet>();
+                        statlet->ident = ident;
+                        statlet->expr = *expr.value();
+                        NodeStmt* stmt = m_allocator.allocate<NodeStmt>();
+                        stmt->var = statlet;
+                        return stmt;
                     }
                     else{
                         std::cerr<<"Invalid Expression in line"<<
@@ -189,10 +330,52 @@ private:
         return m_tokens.at(m_index + offset);
     }
 
-    Token consume()
+    Token try_consume_err(const TokenType type)
     {
+        if (peek().has_value() && peek().value().type == type) {
+            return consume();
+        }
+        error_expected(std::to_string(static_cast<int>(type)));
+        return {};
+    }
+
+    std::optional<Token> try_consume(const TokenType type)
+    {
+        if (peek().has_value() && peek().value().type == type) {
+            return consume();
+        }
+        return {};
+    }
+
+    std::string tokenTypeToString(TokenType type) {
+    switch (type) {
+        case TokenType::int_lit:     return "int_lit";
+        case TokenType::open_paren:  return "open_paren";
+        case TokenType::close_paren: return "close_paren";
+        case TokenType::exit:        return "exit";
+        case TokenType::ident:       return "ident";
+        case TokenType::space:       return "space";
+        case TokenType::tab:         return "tab";
+        case TokenType::eq:          return "eq";
+        case TokenType::let:         return "let";
+        case TokenType::eof:         return "eof";
+        case TokenType::eol:         return "eol";
+        case TokenType::plus:        return "plus";
+        case TokenType::mult:        return "mult";
+        case TokenType::minus:       return "minus";
+        case TokenType::div:         return "div";
+
+        default:                     return "unknown";
+    }
+}
+    Token consume()
+    {   
+        std::cout<<tokenTypeToString(peek().value().type)<<std::endl;
         return m_tokens.at(m_index++);
     }
+
+    
     const std::vector<Token> m_tokens;
     size_t m_index = 0;
+    ArenaAllocator m_allocator = ArenaAllocator(4 * 1024 * 1024); // 4 MB arena allocator
 };
